@@ -16,9 +16,11 @@ export async function GET(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
+
+    const hasAdminAccess = callerProfile?.role === 'ADMIN' || !!callerProfile?.can_view_sales_admin
 
     const { searchParams } = new URL(request.url)
     const projectId = searchParams.get('projectId')
@@ -31,11 +33,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Role-based visibility isolation:
-    // Non-admin roles (Sales Managers, Sales Agents, Employees) can ONLY see their own sales
-    if (callerProfile?.role !== 'ADMIN') {
+    // Non-admin roles without delegated access can ONLY see their own sales
+    if (!hasAdminAccess) {
       query = query.or(`agent_id.eq.${user.id},created_by.eq.${user.id}`)
     } else if (agentId) {
-      // Admin can filter by agentId if specified, or view company-wide
+      // Admin / delegated can filter by agentId if specified, or view company-wide
       query = query.eq('agent_id', agentId)
     }
 
@@ -66,9 +68,11 @@ export async function POST(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, name, role')
+      .select('id, name, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
+
+    const hasAdminAccess = callerProfile?.role === 'ADMIN' || !!callerProfile?.can_view_sales_admin
 
     const body = await request.json()
     const {
@@ -91,8 +95,8 @@ export async function POST(request: NextRequest) {
     let finalAgentId = agent_id || null
     let finalAgentName = agent_name ? String(agent_name).trim() : null
 
-    // If the caller is not an Admin, strictly attribute the sale to themselves
-    if (callerProfile?.role !== 'ADMIN') {
+    // If the caller is not an Admin or delegated, strictly attribute the sale to themselves
+    if (!hasAdminAccess) {
       finalAgentId = user.id
       finalAgentName = callerProfile?.name || 'Sales Team'
     }
@@ -142,9 +146,11 @@ export async function PUT(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
+
+    const hasAdminAccess = callerProfile?.role === 'ADMIN' || !!callerProfile?.can_view_sales_admin
 
     const body = await request.json()
     const {
@@ -164,8 +170,8 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Commission ID is required' }, { status: 400 })
     }
 
-    // Role check: non-admins can only edit their own sales
-    if (callerProfile?.role !== 'ADMIN') {
+    // Role check: non-admins without delegated access can only edit their own sales
+    if (!hasAdminAccess) {
       const { data: existing } = await supabase
         .from('project_commissions')
         .select('id, agent_id, created_by')
@@ -185,7 +191,7 @@ export async function PUT(request: NextRequest) {
     }
     if (unit_name !== undefined) updates.unit_name = String(unit_name).trim()
     if (buyer_name !== undefined) updates.buyer_name = String(buyer_name).trim()
-    if (callerProfile?.role === 'ADMIN') {
+    if (hasAdminAccess) {
       if (agent_id !== undefined) updates.agent_id = agent_id || null
       if (agent_name !== undefined) updates.agent_name = agent_name ? String(agent_name).trim() : null
     }
@@ -227,9 +233,11 @@ export async function DELETE(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
+
+    const hasAdminAccess = callerProfile?.role === 'ADMIN' || !!callerProfile?.can_view_sales_admin
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
@@ -238,8 +246,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Commission ID is required' }, { status: 400 })
     }
 
-    // Role check: non-admins can only delete their own sales
-    if (callerProfile?.role !== 'ADMIN') {
+    // Role check: non-admins without delegated access can only delete their own sales
+    if (!hasAdminAccess) {
       const { data: existing } = await supabase
         .from('project_commissions')
         .select('id, agent_id, created_by')

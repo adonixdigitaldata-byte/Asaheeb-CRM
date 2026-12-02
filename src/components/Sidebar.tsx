@@ -162,7 +162,30 @@ export default function Sidebar({
     },
   ]
 
-  const navSections = isChannelPartner ? channelPartnerNav : isAdmin ? adminNav : isManager ? managerNav : agentNav
+  const canManageExpenses = isAdmin || (!isChannelPartner && !!profile?.can_manage_expenses)
+  const canViewSalesAdmin = isAdmin || (!isChannelPartner && !!profile?.can_view_sales_admin)
+
+  const baseNavSections = isChannelPartner ? channelPartnerNav : isAdmin ? adminNav : isManager ? managerNav : agentNav
+  const navSections = baseNavSections.map((sec) => {
+    if (!isAdmin && !isChannelPartner && sec.section === 'Staff & Assets' && canManageExpenses) {
+      const hasExp = sec.items.some((i) => i.href === '/expenses')
+      if (!hasExp) {
+        return {
+          ...sec,
+          items: [...sec.items, { href: '/expenses', label: 'Expense Tracker', icon: WalletCards }],
+        }
+      }
+    }
+    if (!isAdmin && !isChannelPartner && sec.section === 'My Pipeline' && canViewSalesAdmin) {
+      return {
+        ...sec,
+        items: sec.items.map((i) =>
+          i.href === '/my-sales' ? { ...i, label: 'Sales & Commissions' } : i
+        ),
+      }
+    }
+    return sec
+  })
 
   const roleLabel =
     isAdmin ? 'ADMIN' :

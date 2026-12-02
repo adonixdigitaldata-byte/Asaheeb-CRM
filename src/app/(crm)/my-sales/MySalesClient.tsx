@@ -32,6 +32,7 @@ import {
   Banknote,
   Download,
   AlertTriangle,
+  ShieldCheck,
 } from 'lucide-react'
 import { SaudiRiyalIcon } from '@/components/SaudiRiyalIcon'
 import { createClient } from '@/lib/supabase/client'
@@ -42,6 +43,7 @@ import CommissionCashFlowModal from '@/components/sales/CommissionCashFlowModal'
 import DeveloperReceiptModal from '@/components/sales/DeveloperReceiptModal'
 import ProjectBatchReceiptModal from '@/components/sales/ProjectBatchReceiptModal'
 import AgentMonthlyPayoutModal from '@/components/sales/AgentMonthlyPayoutModal'
+import AccessDelegationModal from '@/components/AccessDelegationModal'
 
 interface Props {
   profile: Profile
@@ -53,7 +55,11 @@ type SortField = 'volume' | 'units' | 'area' | 'commission' | 'name' | 'deal_val
 
 export default function MySalesClient({ profile }: Props) {
   const supabase = createClient()
-  const isAdmin = profile.role === 'ADMIN'
+  const isRealAdmin = profile.role === 'ADMIN'
+  const hasAdminAccess = isRealAdmin || !!profile.can_view_sales_admin
+  const [previewEmployeeView, setPreviewEmployeeView] = useState(false)
+  const [isAccessModalOpen, setIsAccessModalOpen] = useState(false)
+  const isAdmin = hasAdminAccess && !previewEmployeeView
 
   // Admin / Manager Navigation Tabs
   const [adminTab, setAdminTab] = useState<AdminTab>('LEADERBOARD')
@@ -132,16 +138,17 @@ export default function MySalesClient({ profile }: Props) {
     const numY = Number(targetInputY) || 0
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
+      const res = await fetch('/api/agents/update-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: targetModalMember.id,
           commission_threshold_sar: numX,
           commission_rate_pct: numY,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', targetModalMember.id)
-
-      if (error) throw error
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to update commission target')
 
       setTeamMembers((prev) =>
         prev.map((m) =>
@@ -544,7 +551,7 @@ export default function MySalesClient({ profile }: Props) {
       subtitle="Confidential executive compensation and commission ledger. Please enter your administrator security password to proceed."
       backUrl="/dashboard"
       backLabel="Back to Dashboard"
-      enabled={isAdmin}
+      enabled={isRealAdmin}
     >
       {({ onLock, onChangePin }) => (
         <div className="page-container" style={{ minHeight: '100vh', backgroundColor: '#F8FAFC' }}>
@@ -633,9 +640,69 @@ export default function MySalesClient({ profile }: Props) {
               </p>
             </div>
 
-            {/* Actions: Time Filter & Admin Security PIN Controls */}
+            {/* Actions: View Switcher, Access Delegation, PIN & Time Filter */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              {isAdmin && (
+              {hasAdminAccess && (
+                <div style={{ display: 'inline-flex', backgroundColor: '#F1F5F9', padding: '3px', borderRadius: '9px', border: '1px solid #E2E8F0', gap: '3px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewEmployeeView(false)}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: '6px',
+                      fontSize: '11.5px',
+                      fontWeight: !previewEmployeeView ? 700 : 500,
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: !previewEmployeeView ? '#1E40AF' : 'transparent',
+                      color: !previewEmployeeView ? '#FFFFFF' : '#64748B',
+                    }}
+                  >
+                    Admin View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewEmployeeView(true)}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: '6px',
+                      fontSize: '11.5px',
+                      fontWeight: previewEmployeeView ? 700 : 500,
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: previewEmployeeView ? '#059669' : 'transparent',
+                      color: previewEmployeeView ? '#FFFFFF' : '#64748B',
+                    }}
+                  >
+                    Employee View
+                  </button>
+                </div>
+              )}
+
+              {isRealAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIsAccessModalOpen(true)}
+                  className="btn btn-outline btn-sm"
+                  style={{
+                    fontSize: '11.5px',
+                    padding: '5px 10px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    borderColor: '#BFDBFE',
+                    backgroundColor: '#EFF6FF',
+                    color: '#1D4ED8',
+                    fontWeight: 700,
+                  }}
+                  title="Select which employees can access the Sales & Commissions Admin View"
+                >
+                  <ShieldCheck size={13} />
+                  <span>Manage Access</span>
+                </button>
+              )}
+
+              {isRealAdmin && isAdmin && (
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <button
                     type="button"
@@ -3130,6 +3197,16 @@ export default function MySalesClient({ profile }: Props) {
           onPayoutChanged={() => {
             fetchSalesData(true)
           }}
+        />
+      )}
+
+      {/* Delegated Sales & Commissions Admin View Access Modal (ADMIN Only) */}
+      {isAccessModalOpen && (
+        <AccessDelegationModal
+          permissionKey="can_view_sales_admin"
+          title="Delegate Sales & Commissions Admin View"
+          description="Select any employee to grant full Admin View access (Leaderboard, All Transactions, Cash Flow & Claims)."
+          onClose={() => setIsAccessModalOpen(false)}
         />
       )}
 

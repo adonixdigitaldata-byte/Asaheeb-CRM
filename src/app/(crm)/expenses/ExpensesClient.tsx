@@ -40,6 +40,7 @@ import { saveExpense, deleteExpense } from '@/lib/expenseService'
 import RecordExpenseModal from './RecordExpenseModal'
 import FinancialReportModal from './FinancialReportModal'
 import Pagination from '@/components/Pagination'
+import AccessDelegationModal from '@/components/AccessDelegationModal'
 
 interface Props {
   currentProfile: Profile
@@ -70,8 +71,11 @@ const COST_CENTERS: ExpenseCostCenter[] = [
 ]
 
 export default function ExpensesClient({ currentProfile, initialExpenses }: Props) {
-  // Strict Admin Defense
-  if (currentProfile?.role !== 'ADMIN') {
+  const isAdmin = currentProfile?.role === 'ADMIN'
+  const hasExpenseAccess = isAdmin || !!currentProfile?.can_manage_expenses
+
+  // Strict Defense: only ADMIN or delegated finance employee
+  if (!hasExpenseAccess) {
     return (
       <div style={{ padding: '60px 20px', textAlign: 'center', maxWidth: '500px', margin: '0 auto' }}>
         <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#FEF2F2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
@@ -79,7 +83,7 @@ export default function ExpensesClient({ currentProfile, initialExpenses }: Prop
         </div>
         <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', margin: 0 }}>Restricted Access</h2>
         <p style={{ fontSize: '13px', color: '#64748B', marginTop: '8px', lineHeight: 1.5 }}>
-          The Brokerage Expense Ledger and Financial Analytics are strictly restricted to <strong>ADMIN</strong> roles.
+          The Brokerage Expense Ledger and Financial Analytics are restricted to <strong>ADMIN</strong> or delegated finance staff.
         </p>
         <a
           href="/dashboard"
@@ -508,10 +512,13 @@ export default function ExpensesClient({ currentProfile, initialExpenses }: Prop
     document.body.removeChild(link)
   }
 
+  const [isAccessModalOpen, setIsAccessModalOpen] = useState(false)
+
   return (
     <SecurityPinGuard
       pinType="expenses"
       profile={currentProfile}
+      enabled={isAdmin}
       title="Executive Expense Tracker Vault"
       subtitle="Confidential operating expenses, ledger balances, and payment disbursements are protected."
       sectionName="Expenses"
@@ -671,6 +678,28 @@ export default function ExpensesClient({ currentProfile, initialExpenses }: Prop
 
         {/* Action Buttons */}
         <div className="expenses-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsAccessModalOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 12px',
+                borderRadius: '8px',
+                border: '1px solid #BFDBFE',
+                backgroundColor: '#EFF6FF',
+                color: '#1D4ED8',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+              title="Select which employee can record and manage expenses"
+            >
+              Delegate Access
+            </button>
+          )}
           <button
             onClick={onChangePin}
             style={{
@@ -2268,6 +2297,16 @@ export default function ExpensesClient({ currentProfile, initialExpenses }: Prop
         expenses={expenses}
         stats={stats}
       />
+
+      {/* Delegate Expenses Access Modal (ADMIN Only) */}
+      {isAccessModalOpen && (
+        <AccessDelegationModal
+          permissionKey="can_manage_expenses"
+          title="Delegate Expense Tracker Access"
+          description="Select any employee (e.g., Finance) to grant full record, edit, and management access to Expenses."
+          onClose={() => setIsAccessModalOpen(false)}
+        />
+      )}
     </div>
       )}
     </SecurityPinGuard>

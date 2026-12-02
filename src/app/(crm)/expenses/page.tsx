@@ -27,8 +27,8 @@ export default async function ExpensesPage() {
     redirect('/login')
   }
 
-  // Strictly restrict expense ledger and financial analytics to ADMIN
-  if (currentProfile.role !== 'ADMIN') {
+  // Allow ADMIN or delegated employees with can_manage_expenses
+  if (currentProfile.role !== 'ADMIN' && !currentProfile.can_manage_expenses) {
     redirect('/dashboard')
   }
 

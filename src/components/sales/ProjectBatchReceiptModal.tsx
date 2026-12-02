@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { X, Printer, CheckCircle2, FileText, Building2, Loader2, CheckSquare, Square } from 'lucide-react'
 import type { ProjectCommission, Project } from '@/types/database'
+import { ASAHEEB_COMPANY_INFO, DEFAULT_ASAHEEB_BANK } from '@/lib/companyConfig'
 
 interface Props {
   projects: Project[]
@@ -56,10 +57,10 @@ export default function ProjectBatchReceiptModal({
     setDeveloperName(selectedProject?.developer_en || 'Developer Finance & Broker Relations')
   }, [selectedProject])
 
-  const [bankName, setBankName] = useState('')
-  const [accountName, setAccountName] = useState('Asaheeb Real Estate')
-  const [iban, setIban] = useState('')
-  const [vatNumber, setVatNumber] = useState('')
+  const [bankName, setBankName] = useState(DEFAULT_ASAHEEB_BANK.bankName)
+  const [accountName, setAccountName] = useState(DEFAULT_ASAHEEB_BANK.accountName)
+  const [iban, setIban] = useState(DEFAULT_ASAHEEB_BANK.iban)
+  const [vatNumber, setVatNumber] = useState(DEFAULT_ASAHEEB_BANK.vatNumber)
   const [claimNote, setClaimNote] = useState(
     'Kindly process the consolidated brokerage commission transfer for the closed units listed above to the bank account below and share the transfer confirmation.'
   )
@@ -492,13 +493,30 @@ export default function ProjectBatchReceiptModal({
               }}
             >
               {/* Letterhead */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0F172A', paddingBottom: 16, marginBottom: 20 }}>
-                <div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: '#0F172A' }}>ASAHEEB REAL ESTATE</div>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1E40AF', marginTop: 2 }}>
-                    العقارية · Brokerage &amp; Advisory
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0F172A', paddingBottom: 16, marginBottom: 20, gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                  <img
+                    src={`${typeof window !== 'undefined' ? window.location.origin : ''}${ASAHEEB_COMPANY_INFO.logoPath}`}
+                    alt="Asaheeb Real Estate"
+                    style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'contain', border: '1px solid #E2E8F0', background: '#FFFFFF', flexShrink: 0 }}
+                  />
+                  <div>
+                    <div style={{ fontSize: 19, fontWeight: 900, color: '#0F172A', lineHeight: 1.15 }}>
+                      {ASAHEEB_COMPANY_INFO.nameEn}
+                    </div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#1E40AF', marginTop: 2 }}>
+                      {ASAHEEB_COMPANY_INFO.nameAr}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#475569', marginTop: 4, lineHeight: 1.4 }}>
+                      <div>{ASAHEEB_COMPANY_INFO.addressLine1}</div>
+                      <div>{ASAHEEB_COMPANY_INFO.addressLine2}</div>
+                    </div>
+                    {vatNumber && (
+                      <div style={{ fontSize: 10.5, color: '#0F172A', fontWeight: 700, marginTop: 3 }}>
+                        Registration / {vatNumber}
+                      </div>
+                    )}
                   </div>
-                  {vatNumber && <div style={{ fontSize: 11, color: '#475569', marginTop: 4 }}>Registration / VAT: {vatNumber}</div>}
                 </div>
 
                 <div style={{ textAlign: 'right' }}>

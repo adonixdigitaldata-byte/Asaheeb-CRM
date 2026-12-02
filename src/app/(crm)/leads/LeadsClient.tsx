@@ -735,6 +735,7 @@ export default function LeadsClient({
             stages={stages}
             agents={agents}
             isAdmin={isAdmin}
+            canBulkManage={isLeadManager}
             onRefresh={fetchLeads}
           />
         )}

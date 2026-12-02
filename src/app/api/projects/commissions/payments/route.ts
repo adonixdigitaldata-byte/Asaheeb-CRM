@@ -82,9 +82,11 @@ export async function GET(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
+
+    const hasAdminAccess = callerProfile?.role === 'ADMIN' || !!callerProfile?.can_view_sales_admin
 
     const { searchParams } = new URL(request.url)
     const commissionId = searchParams.get('commissionId')
@@ -92,7 +94,7 @@ export async function GET(request: NextRequest) {
     const allOutflows = searchParams.get('allOutflows') === 'true'
 
     if (allOutflows) {
-      if (callerProfile?.role !== 'ADMIN') {
+      if (!hasAdminAccess) {
         const { data: payments, error } = await supabase
           .from('commission_payments')
           .select('*')
@@ -112,7 +114,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (recipientId) {
-      if (callerProfile?.role !== 'ADMIN' && recipientId !== user.id) {
+      if (!hasAdminAccess && recipientId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
       const { data: payments, error } = await supabase
@@ -130,8 +132,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'commissionId or recipientId is required' }, { status: 400 })
     }
 
-    // Non-admins can only view payments for their own deals
-    if (callerProfile?.role !== 'ADMIN') {
+    // Non-admins without delegated access can only view payments for their own deals
+    if (!hasAdminAccess) {
       const { data: comm } = await supabase
         .from('project_commissions')
         .select('id, agent_id, created_by')
@@ -175,12 +177,12 @@ export async function POST(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
 
-    if (callerProfile?.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Only administrators can record or modify commission payments' }, { status: 403 })
+    if (callerProfile?.role !== 'ADMIN' && !callerProfile?.can_view_sales_admin) {
+      return NextResponse.json({ error: 'Only administrators or delegated staff can record or modify commission payments' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -320,12 +322,12 @@ export async function DELETE(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
 
-    if (callerProfile?.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Only administrators can delete payment records' }, { status: 403 })
+    if (callerProfile?.role !== 'ADMIN' && !callerProfile?.can_view_sales_admin) {
+      return NextResponse.json({ error: 'Only administrators or delegated staff can delete payment records' }, { status: 403 })
     }
 
     const { searchParams } = new URL(request.url)
@@ -381,12 +383,12 @@ export async function PUT(request: NextRequest) {
 
     const { data: callerProfile } = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, can_view_sales_admin')
       .eq('id', user.id)
       .single()
 
-    if (callerProfile?.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Only administrators can edit payment records' }, { status: 403 })
+    if (callerProfile?.role !== 'ADMIN' && !callerProfile?.can_view_sales_admin) {
+      return NextResponse.json({ error: 'Only administrators or delegated staff can edit payment records' }, { status: 403 })
     }
 
     const body = await request.json()

@@ -15,8 +15,8 @@ export async function POST(request: NextRequest) {
     .eq('id', user.id)
     .single()
 
-  if (profile?.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Only administrators can bulk assign leads' }, { status: 403 })
+  if (profile?.role !== 'ADMIN' && profile?.role !== 'SALES_MANAGER') {
+    return NextResponse.json({ error: 'Only administrators and sales managers can bulk assign leads' }, { status: 403 })
   }
 
   const body = await request.json()

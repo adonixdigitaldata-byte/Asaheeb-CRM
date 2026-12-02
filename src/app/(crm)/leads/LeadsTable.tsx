@@ -21,6 +21,7 @@ interface Props {
   stages: LeadStage[]
   agents: { id: string; name: string }[]
   isAdmin: boolean
+  canBulkManage?: boolean
   onRefresh: () => void
 }
 
@@ -29,8 +30,10 @@ export default function LeadsTable({
   stages,
   agents,
   isAdmin,
+  canBulkManage,
   onRefresh,
 }: Props) {
+  const allowBulk = canBulkManage ?? isAdmin
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -126,7 +129,7 @@ export default function LeadsTable({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Bulk Actions Bar */}
-      {isAdmin && selectedIds.length > 0 && (
+      {allowBulk && selectedIds.length > 0 && (
         <div style={{
           backgroundColor: '#EFF6FF',
           border: '1px solid #BFDBFE',
@@ -184,7 +187,7 @@ export default function LeadsTable({
         <table className="crm-table" style={{ width: '100%', tableLayout: 'auto' }}>
           <thead>
             <tr>
-              {isAdmin && (
+              {allowBulk && (
                 <th style={{ width: 32, textAlign: 'center', padding: '8px 6px' }}>
                   <button
                     onClick={toggleSelectAll}
@@ -211,7 +214,7 @@ export default function LeadsTable({
               const isSelected = selectedIds.includes(lead.id)
               return (
                 <tr key={lead.id} style={{ backgroundColor: isSelected ? '#EFF6FF' : undefined }}>
-                  {isAdmin && (
+                  {allowBulk && (
                     <td style={{ textAlign: 'center', padding: '8px 6px' }}>
                       <button
                         onClick={() => toggleSelectOne(lead.id)}
@@ -377,7 +380,7 @@ export default function LeadsTable({
                         <ChevronRight size={15} />
                       </Link>
 
-                      {isAdmin && (
+                      {allowBulk && (
                         <button
                           onClick={() => setLeadToDelete({ id: lead.id, name: lead.name || 'Unnamed Lead' })}
                           className="btn btn-ghost btn-sm"
@@ -396,7 +399,7 @@ export default function LeadsTable({
             {leads.length === 0 && (
               <tr>
                 <td
-                  colSpan={isAdmin ? 11 : 10}
+                  colSpan={allowBulk ? 11 : 10}
                   style={{ textAlign: 'center', padding: '36px 0', color: '#94A3B8', fontSize: 13 }}
                 >
                   No leads found matching current filters.
