@@ -700,45 +700,49 @@ export default function ExpensesClient({ currentProfile, initialExpenses }: Prop
               Delegate Access
             </button>
           )}
-          <button
-            onClick={onChangePin}
-            style={{
-              padding: '8px 12px',
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              backgroundColor: '#FFFFFF',
-              color: '#334155',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-            title="Change Expenses Security PIN"
-          >
-            <KeyRound size={13} color="#0284C7" /> Change PIN
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                onClick={onChangePin}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  backgroundColor: '#FFFFFF',
+                  color: '#334155',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+                title="Change Expenses Security PIN"
+              >
+                <KeyRound size={13} color="#0284C7" /> Change PIN
+              </button>
 
-          <button
-            onClick={onLock}
-            style={{
-              padding: '8px 12px',
-              borderRadius: '8px',
-              border: '1px solid #FECACA',
-              backgroundColor: '#FEF2F2',
-              color: '#DC2626',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-            title="Lock Expenses Vault"
-          >
-            <Lock size={13} /> Lock
-          </button>
+              <button
+                onClick={onLock}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid #FECACA',
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+                title="Lock Expenses Vault"
+              >
+                <Lock size={13} /> Lock
+              </button>
+            </>
+          )}
 
           <button
             onClick={() => setIsFinancialReportOpen(true)}
