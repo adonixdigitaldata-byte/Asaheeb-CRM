@@ -6,6 +6,7 @@ import { Upload, CheckCircle2, XCircle, AlertCircle, FileSpreadsheet, ArrowLeft,
 import { format } from 'date-fns'
 import Link from 'next/link'
 import type { LeadStage } from '@/types/database'
+import { normalizeLeadPhone, normalizeLeadEmail } from '@/lib/phone'
 
 interface Props {
   stages: LeadStage[]
@@ -70,17 +71,46 @@ export default function ImportClient({ stages, agents, batches: initialBatches, 
     const sheet = workbook.Sheets[workbook.SheetNames[0]]
     const data: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' })
 
-    // Check for existing phones/emails in database
-    const phones = data.map((r) => String(r.phone || r.Phone || r.PHONE || r.mobile || r['Phone Number'] || '').trim()).filter(Boolean)
-    const emails = data.map((r) => String(r.email || r.Email || r.EMAIL || '').trim()).filter(Boolean)
+    // Check for existing phones/emails in database using normalized values
+    const rawPhones = data.map((r) => String(r.phone || r.Phone || r.PHONE || r.mobile || r['Phone Number'] || '').trim()).filter(Boolean)
+    const normPhones = Array.from(new Set(rawPhones.map((p) => normalizeLeadPhone(p)).filter((p): p is string => Boolean(p))))
+    const normEmails = Array.from(new Set(data.map((r) => normalizeLeadEmail(String(r.email || r.Email || r.EMAIL || ''))).filter((e): e is string => Boolean(e))))
 
-    const { data: existingByPhone } = await supabase
-      .from('leads').select('phone').in('phone', phones)
-    const { data: existingByEmail } = await supabase
-      .from('leads').select('email').in('email', emails)
+    const dupPhones = new Set<string>()
+    const dupEmails = new Set<string>()
 
-    const dupPhones = new Set(existingByPhone?.map((l: any) => l.phone) ?? [])
-    const dupEmails = new Set(existingByEmail?.map((l: any) => l.email) ?? [])
+    // Query normalized_phone in chunks to catch +966 / 05 / 5 variants
+    for (let i = 0; i < normPhones.length; i += 200) {
+      const chunk = normPhones.slice(i, i + 200)
+      const { data: existingByNorm } = await supabase
+        .from('leads').select('normalized_phone').in('normalized_phone', chunk)
+      existingByNorm?.forEach((l: any) => {
+        if (l.normalized_phone) dupPhones.add(l.normalized_phone)
+      })
+    }
+
+    // Fallback check against raw phone in case any legacy row has null normalized_phone
+    for (let i = 0; i < rawPhones.length; i += 200) {
+      const chunk = rawPhones.slice(i, i + 200)
+      const { data: existingByRaw } = await supabase
+        .from('leads').select('phone').in('phone', chunk)
+      existingByRaw?.forEach((l: any) => {
+        const np = normalizeLeadPhone(l.phone)
+        if (np) dupPhones.add(np)
+      })
+    }
+
+    // Case-insensitive email check in chunks
+    for (let i = 0; i < normEmails.length; i += 50) {
+      const chunk = normEmails.slice(i, i + 50)
+      const orExpr = chunk.map((e) => `email.ilike.${e}`).join(',')
+      const { data: existingByEmail } = await supabase
+        .from('leads').select('email').or(orExpr)
+      existingByEmail?.forEach((l: any) => {
+        const ne = normalizeLeadEmail(l.email)
+        if (ne) dupEmails.add(ne)
+      })
+    }
 
     const seenPhonesInFile = new Set<string>()
     const seenEmailsInFile = new Set<string>()
@@ -127,8 +157,10 @@ export default function ImportClient({ stages, agents, batches: initialBatches, 
         }
       }
 
-      const isDbDuplicate = (phone && dupPhones.has(phone)) || (email && dupEmails.has(email))
-      const isFileDuplicate = (phone && seenPhonesInFile.has(phone)) || (email && seenEmailsInFile.has(email))
+      const normPhone = normalizeLeadPhone(phone)
+      const normEmail = normalizeLeadEmail(email)
+      const isDbDuplicate = (normPhone && dupPhones.has(normPhone)) || (normEmail && dupEmails.has(normEmail))
+      const isFileDuplicate = (normPhone && seenPhonesInFile.has(normPhone)) || (normEmail && seenEmailsInFile.has(normEmail))
 
       if (isDbDuplicate || isFileDuplicate) {
         return {
@@ -140,8 +172,8 @@ export default function ImportClient({ stages, agents, batches: initialBatches, 
         }
       }
 
-      if (phone) seenPhonesInFile.add(phone)
-      if (email) seenEmailsInFile.add(email)
+      if (normPhone) seenPhonesInFile.add(normPhone)
+      if (normEmail) seenEmailsInFile.add(normEmail)
 
       return { 
         rowIndex: i + 2, name, phone, email, city, interest, client_category, budget_tier, meeting_date, meeting_time, potential_value,
@@ -184,6 +216,7 @@ export default function ImportClient({ stages, agents, batches: initialBatches, 
         source: 'XLSX_IMPORT',
         name: row.name || 'Lead',
         phone: row.phone || null,
+        normalized_phone: normalizeLeadPhone(row.phone),
         email: row.email || null,
         city: row.city || null,
         interest: row.interest || null,

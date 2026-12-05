@@ -13,7 +13,18 @@ import {
   Download,
   Calendar,
 } from 'lucide-react'
-import { Lead, LeadStage, Profile, AdCampaign, Project, CLIENT_CATEGORIES, BUDGET_TIERS } from '@/types/database'
+import {
+  Lead,
+  LeadStage,
+  Profile,
+  AdCampaign,
+  Project,
+  CLIENT_CATEGORIES,
+  BUDGET_TIERS,
+  EOI_BUDGET_TIERS,
+  INVESTMENT_PURPOSES,
+  PLANNING_TIMELINES,
+} from '@/types/database'
 import KanbanBoard from './KanbanBoard'
 import LeadsTable from './LeadsTable'
 import AddLeadModal from './AddLeadModal'
@@ -68,7 +79,10 @@ export default function LeadsClient({
   const [sourceFilter, setSourceFilter] = useState<string>('ALL')
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL')
   const [budgetTierFilter, setBudgetTierFilter] = useState<string>('ALL')
-  const [sortBy, setSortBy] = useState<'NEWEST' | 'AI_SCORE' | 'VALUE'>('NEWEST')
+  const [purposeFilter, setPurposeFilter] = useState<string>('ALL')
+  const [timelineFilter, setTimelineFilter] = useState<string>('ALL')
+  const [priorityOnly, setPriorityOnly] = useState<boolean>(false)
+  const [sortBy, setSortBy] = useState<'NEWEST' | 'PRIORITY' | 'AI_SCORE' | 'VALUE'>('NEWEST')
   const [pendingFollowupLeadIds, setPendingFollowupLeadIds] = useState<string[]>([])
 
   const isAdmin = profile?.role === 'ADMIN'
@@ -177,7 +191,9 @@ export default function LeadsClient({
     }
 
     if (sourceFilter !== 'ALL') {
-      if (sourceFilter === 'BROCHURE_DOWNLOAD') {
+      if (sourceFilter === 'AI_AGENT') {
+        if (lead.source !== 'AI_AGENT' && lead.source !== 'PROPERTY_AI_AGENT') return false
+      } else if (sourceFilter === 'BROCHURE_DOWNLOAD') {
         const isBrochure =
           lead.source === 'BROCHURE_DOWNLOAD' ||
           lead.form_data?.form_type?.toLowerCase?.().includes('brochure') ||
@@ -197,6 +213,11 @@ export default function LeadsClient({
       }
     }
 
+    if (priorityOnly) {
+      const isHighPriority = Boolean(lead.is_priority) || (lead.submission_count ?? 1) > 1
+      if (!isHighPriority) return false
+    }
+
     // Month / Custom Date Range Filter
     if (monthFilter === 'CUSTOM') {
       if (!lead.created_at) return false
@@ -213,11 +234,23 @@ export default function LeadsClient({
 
     if (budgetTierFilter !== 'ALL' && lead.budget_tier !== budgetTierFilter) return false
 
+    if (purposeFilter !== 'ALL' && lead.investment_purpose !== purposeFilter) return false
+
+    if (timelineFilter !== 'ALL' && lead.planning_timeline !== timelineFilter) return false
+
     return true
   })
 
   // Apply Sorting
   const sortedLeads = [...filteredLeads].sort((a, b) => {
+    if (sortBy === 'PRIORITY') {
+      const pA = a.is_priority || (a.submission_count ?? 1) > 1 ? 1 : 0
+      const pB = b.is_priority || (b.submission_count ?? 1) > 1 ? 1 : 0
+      if (pB !== pA) return pB - pA
+      const actA = new Date(a.last_action_at || a.updated_at || a.created_at || 0).getTime()
+      const actB = new Date(b.last_action_at || b.updated_at || b.created_at || 0).getTime()
+      return actB - actA
+    }
     if (sortBy === 'AI_SCORE') {
       return (b.ai_qualification_score || 0) - (a.ai_qualification_score || 0)
     }
@@ -669,9 +702,48 @@ export default function LeadsClient({
             style={{ width: 'auto', fontSize: 12.5 }}
           >
             <option value="ALL">All budgets</option>
-            {BUDGET_TIERS.map((tier) => (
-              <option key={tier.value} value={tier.value}>
-                {tier.label}
+            <optgroup label="CRM Budget Tiers">
+              {BUDGET_TIERS.map((tier) => (
+                <option key={tier.value} value={tier.value}>
+                  {tier.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="EOI Budget Tiers">
+              {EOI_BUDGET_TIERS.map((tier) => (
+                <option key={tier} value={tier}>
+                  {tier}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+
+          {/* Investment Purpose Filter */}
+          <select
+            value={purposeFilter}
+            onChange={(e) => setPurposeFilter(e.target.value)}
+            className="form-select"
+            style={{ width: 'auto', fontSize: 12.5 }}
+          >
+            <option value="ALL">All purposes</option>
+            {INVESTMENT_PURPOSES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          {/* Planning Timeline Filter */}
+          <select
+            value={timelineFilter}
+            onChange={(e) => setTimelineFilter(e.target.value)}
+            className="form-select"
+            style={{ width: 'auto', fontSize: 12.5 }}
+          >
+            <option value="ALL">All timelines</option>
+            {PLANNING_TIMELINES.map((t) => (
+              <option key={t} value={t}>
+                {t}
               </option>
             ))}
           </select>
@@ -684,6 +756,7 @@ export default function LeadsClient({
             style={{ width: 'auto', fontSize: 12.5 }}
           >
             <option value="ALL">All sources</option>
+            <option value="EOI_FORM">🎯 EOI Landing Page</option>
             <option value="AI_AGENT">✨ AI Property Advisor</option>
             <option value="MANUAL">Manual Entry</option>
             <option value="WHATSAPP">WhatsApp</option>
@@ -695,6 +768,25 @@ export default function LeadsClient({
             <option value="BROCHURE_DOWNLOAD">Brochure Download</option>
             <option value="XLSX_IMPORT">Excel Import</option>
           </select>
+
+          {/* Priority / Repeat Filter Toggle */}
+          <button
+            type="button"
+            onClick={() => setPriorityOnly((prev) => !prev)}
+            className="btn btn-sm"
+            style={{
+              fontSize: 12.5,
+              fontWeight: priorityOnly ? 700 : 500,
+              backgroundColor: priorityOnly ? '#FEF2F2' : '#FFFFFF',
+              color: priorityOnly ? '#DC2626' : '#334155',
+              border: `1px solid ${priorityOnly ? '#FCA5A5' : 'var(--border)'}`,
+              borderRadius: '8px',
+              padding: '0.4rem 0.7rem',
+              cursor: 'pointer',
+            }}
+          >
+            🔥 Priority / Repeat
+          </button>
 
           {/* Sort By */}
           <select
@@ -711,7 +803,8 @@ export default function LeadsClient({
             }}
           >
             <option value="NEWEST">Sort: Newest First</option>
-            <option value="AI_SCORE">🔥 Sort: AI Score (Highest First)</option>
+            <option value="PRIORITY">🔥 Sort: Priority &amp; Latest Action</option>
+            <option value="AI_SCORE">✨ Sort: AI Score (Highest First)</option>
             <option value="VALUE">💰 Sort: Deal Value (High to Low)</option>
           </select>
         </div>

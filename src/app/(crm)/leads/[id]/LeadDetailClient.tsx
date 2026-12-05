@@ -37,6 +37,7 @@ import { SaudiRiyalIcon } from '@/components/SaudiRiyalIcon'
 import {
   CLIENT_CATEGORIES,
   BUDGET_TIERS,
+  getLeadSourceLabel,
   type Lead,
   type LeadStage,
   type Profile,
@@ -1424,6 +1425,63 @@ export default function LeadDetailClient({
                   </div>
                 </div>
 
+                {/* EOI Qualification & Priority Info */}
+                {(lead.is_priority || (lead.submission_count ?? 1) > 1 || lead.investment_purpose || lead.planning_timeline) && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, gridColumn: '1 / -1' }}>
+                    <Sparkles size={16} style={{ color: '#DC2626', marginTop: 2, flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="text-label" style={{ fontSize: 11 }}>PRIORITY &amp; EOI QUALIFICATION</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                        {(lead.is_priority || (lead.submission_count ?? 1) > 1) && (
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '11.5px',
+                              fontWeight: 800,
+                              backgroundColor: '#FEF2F2',
+                              color: '#DC2626',
+                              border: '1px solid #FECACA',
+                            }}
+                          >
+                            🔥 High Priority{(lead.submission_count ?? 1) > 1 ? ` (${lead.submission_count}x Actions)` : ''}
+                          </span>
+                        )}
+                        {lead.investment_purpose && (
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              backgroundColor: '#EEF2FF',
+                              color: '#4338CA',
+                              border: '1px solid #C7D2FE',
+                            }}
+                          >
+                            Purpose: {lead.investment_purpose}
+                          </span>
+                        )}
+                        {lead.planning_timeline && (
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              backgroundColor: '#F0FDF4',
+                              color: '#15803D',
+                              border: '1px solid #BBF7D0',
+                            }}
+                          >
+                            ⏱ Timeline: {lead.planning_timeline}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Scheduled Meeting Info */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, gridColumn: '1 / -1' }}>
                   <Calendar size={16} style={{ color: '#2563EB', marginTop: 2, flexShrink: 0 }} />
@@ -1653,7 +1711,7 @@ export default function LeadDetailClient({
                       borderRadius: '4px',
                     }}
                   >
-                    {lead.form_data.form_type || lead.source}
+                    {lead.form_data?.form_type || getLeadSourceLabel(lead.source)}
                   </span>
                 </div>
 
@@ -2354,8 +2412,17 @@ export default function LeadDetailClient({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                         <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
-                          <span className="badge badge-source" style={{ fontSize: 10.5, fontWeight: 700 }}>
-                            {a.activity_type}
+                          <span
+                            className="badge badge-source"
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              ...(a.activity_type === 'REPEAT_SUBMISSION'
+                                ? { backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }
+                                : {}),
+                            }}
+                          >
+                            {a.activity_type === 'REPEAT_SUBMISSION' ? '🔥 REPEAT_SUBMISSION' : a.activity_type}
                           </span>
                           {meta.from_stage && meta.to_stage && (
                             <span style={{ fontSize: 12, fontWeight: 600, color: '#1E293B' }}>
@@ -2380,6 +2447,31 @@ export default function LeadDetailClient({
                       {meta.lost_reason && (
                         <div style={{ fontSize: 11.5, color: '#DC2626', fontWeight: 600, paddingLeft: 4 }}>
                           Lost reason: {meta.lost_reason}
+                        </div>
+                      )}
+
+                      {meta.description && (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: '#1E293B',
+                            backgroundColor: a.activity_type === 'REPEAT_SUBMISSION' ? '#FFFBEB' : '#F8FAFC',
+                            padding: '6px 10px',
+                            borderRadius: 6,
+                            borderLeft: a.activity_type === 'REPEAT_SUBMISSION' ? '3px solid #F59E0B' : '3px solid var(--accent)',
+                            marginTop: 2,
+                            wordBreak: 'break-word',
+                            fontWeight: 500,
+                          }}
+                        >
+                          {meta.description}
+                          {(meta.budget_tier || meta.property_id || meta.notes) && (
+                            <div style={{ fontSize: 11, color: '#64748B', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                              {meta.budget_tier && <span>Budget: <strong>{meta.budget_tier}</strong></span>}
+                              {meta.property_id && <span>Property ID: <strong>{meta.property_id}</strong></span>}
+                              {meta.notes && <span>Notes: {meta.notes}</span>}
+                            </div>
+                          )}
                         </div>
                       )}
 

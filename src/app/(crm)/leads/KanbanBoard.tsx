@@ -178,6 +178,26 @@ function KanbanCardItem({
               👑 VIP
             </span>
           )}
+          {(lead.is_priority || (lead.submission_count ?? 1) > 1) && (
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontWeight: 800,
+                backgroundColor: '#FEF2F2',
+                color: '#DC2626',
+                padding: '1px 6px',
+                borderRadius: '4px',
+                border: '1px solid #FECACA',
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '2px',
+              }}
+              title="High Priority / Repeat Client"
+            >
+              🔥 Priority{(lead.submission_count ?? 1) > 1 ? ` (${lead.submission_count}x)` : ''}
+            </span>
+          )}
         </div>
 
         {/* Drag Handle */}

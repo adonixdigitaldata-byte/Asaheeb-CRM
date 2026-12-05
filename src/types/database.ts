@@ -11,6 +11,13 @@ export type LeadSource =
   | 'WEBSITE_FORM'
   | 'PROPERTY_INQUIRY'
   | 'BROCHURE_DOWNLOAD'
+  | 'EOI_FORM'
+  | 'PROPERTY_AI_AGENT'
+  | 'MORTGAGE_CALCULATOR'
+  | 'mortgage_calculator_page'
+  | 'REFERRAL'
+  | 'SOCIAL_MEDIA'
+  | 'OTHER'
   | 'AI_AGENT'
 
 export interface Profile {
@@ -416,6 +423,13 @@ export interface Lead {
   is_duplicate?: boolean
   duplicate_of?: string | null
   import_batch_id?: string | null
+  // EOI & Repeat-Action Deduplication Fields
+  investment_purpose?: string | null
+  planning_timeline?: string | null
+  normalized_phone?: string | null
+  submission_count?: number
+  is_priority?: boolean
+  last_action_at?: string | null
   // AI Advisor Lead Intelligence
   ai_qualification_score?: number | null
   ai_buyer_intent?: 'INVESTOR' | 'FAMILY_HOME' | 'FIRST_TIME_BUYER' | 'HIGH_INTENT' | 'GENERAL' | string | null
@@ -464,6 +478,48 @@ export const BUDGET_TIERS = [
   { value: 'B - Mid-Range: 700K - 2M SAR', label: 'B - Mid-Range: 700K - 2M SAR', min: 700000, max: 2000000 },
   { value: 'C - Affordable: Below 700K SAR', label: 'C - Affordable: Below 700K SAR', min: 0, max: 700000 },
 ] as const
+
+export const EOI_BUDGET_TIERS = [
+  '< SAR 500K',
+  'SAR 500K – 1M',
+  'SAR 1M – 2M',
+  'SAR 2M – 5M',
+  'SAR 5M+',
+] as const
+
+export const INVESTMENT_PURPOSES = ['End Use', 'Investment'] as const
+
+export const PLANNING_TIMELINES = [
+  'Immediately',
+  'Within a Month',
+  '1 to 3 Months',
+  '> 3 Months',
+] as const
+
+export const LEAD_SOURCE_LABELS: Record<string, string> = {
+  META_ADS: 'Meta Ads',
+  TIKTOK: 'TikTok',
+  SNAPCHAT: 'Snapchat',
+  WHATSAPP: 'WhatsApp',
+  MANUAL: 'Manual Entry',
+  XLSX_IMPORT: 'Excel Import',
+  WEBSITE_FORM: 'Website Form',
+  PROPERTY_INQUIRY: 'Project Inquiry',
+  BROCHURE_DOWNLOAD: 'Brochure Download',
+  EOI_FORM: 'EOI Landing Page',
+  PROPERTY_AI_AGENT: 'Property AI Agent',
+  MORTGAGE_CALCULATOR: 'Mortgage Calculator',
+  mortgage_calculator_page: 'Mortgage Calculator',
+  REFERRAL: 'Referral',
+  SOCIAL_MEDIA: 'Social Media',
+  OTHER: 'Other',
+  AI_AGENT: 'AI Agent',
+}
+
+export function getLeadSourceLabel(source?: string | null): string {
+  if (!source) return 'Unknown'
+  return LEAD_SOURCE_LABELS[source] || source
+}
 
 export type BudgetTierValue = (typeof BUDGET_TIERS)[number]['value']
 

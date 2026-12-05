@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getNextRoundRobinAgent } from '@/lib/round-robin'
+import { normalizeLeadPhone, normalizeLeadEmail } from '@/lib/phone'
 
 export async function POST(request: NextRequest) {
   const supabaseUser = await createClient()
@@ -40,6 +41,9 @@ export async function POST(request: NextRequest) {
     ai_preferred_unit,
     ai_chat_summary,
     ai_session_id,
+    investment_purpose,
+    planning_timeline,
+    force_create,
   } = body
 
   if (!name || !name.trim()) {
@@ -47,6 +51,43 @@ export async function POST(request: NextRequest) {
   }
 
   const supabaseService = await createServiceClient()
+  const normPhone = normalizeLeadPhone(phone)
+  const normEmail = normalizeLeadEmail(email)
+  const canForceCreate = force_create === true && profile?.role === 'ADMIN'
+
+  // Duplicate guard: prevent accidental duplicate creation across agents
+  if (!canForceCreate && (normPhone || normEmail)) {
+    const orFilters: string[] = []
+    if (normPhone) orFilters.push(`normalized_phone.eq.${normPhone}`)
+    if (normEmail) orFilters.push(`email.ilike.${normEmail}`)
+
+    const { data: existingLead } = await supabaseService
+      .from('leads')
+      .select('id, name, assigned_agent_id, assigned_agent:profiles(id, name)')
+      .or(orFilters.join(','))
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+
+    if (existingLead) {
+      const ownerObj = Array.isArray(existingLead.assigned_agent)
+        ? existingLead.assigned_agent[0]
+        : existingLead.assigned_agent
+      const ownerName = ownerObj?.name || 'Unassigned'
+      return NextResponse.json(
+        {
+          error: `This client (${existingLead.name || 'Existing Lead'}) is already registered under ${ownerName}.`,
+          duplicate: {
+            id: existingLead.id,
+            name: existingLead.name,
+            assigned_agent_id: existingLead.assigned_agent_id,
+            assigned_agent_name: ownerName,
+          },
+        },
+        { status: 409 }
+      )
+    }
+  }
 
   let targetAgentId = assigned_agent_id || null
   let autoAssignedAgent: any = null
@@ -75,12 +116,15 @@ export async function POST(request: NextRequest) {
   const payload: any = {
     name: name.trim(),
     phone: phone?.trim() || null,
+    normalized_phone: normPhone,
     email: email?.trim() || null,
     city: city?.trim() || null,
     interest: interest?.trim() || null,
     property_type: property_type?.trim() || null,
     client_category: client_category?.trim() || null,
     budget_tier: budget_tier?.trim() || null,
+    investment_purpose: investment_purpose?.trim() || null,
+    planning_timeline: planning_timeline?.trim() || null,
     meeting_date: meeting_date || null,
     meeting_time: meeting_time?.trim() || null,
     potential_value: potential_value ? parseFloat(potential_value) : null,

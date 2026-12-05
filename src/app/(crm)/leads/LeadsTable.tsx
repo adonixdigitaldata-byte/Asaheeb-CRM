@@ -11,7 +11,7 @@ import {
   Square,
   Sparkles,
 } from 'lucide-react'
-import type { Lead, LeadStage } from '@/types/database'
+import { getLeadSourceLabel, type Lead, type LeadStage } from '@/types/database'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import ConfirmModal from '@/components/ConfirmModal'
 import Pagination from '@/components/Pagination'
@@ -250,10 +250,43 @@ export default function LeadsTable({
                           👑 VIP
                         </span>
                       )}
+                      {(lead.is_priority || (lead.submission_count ?? 1) > 1) && (
+                        <span
+                          style={{
+                            fontSize: '9.5px',
+                            fontWeight: 800,
+                            backgroundColor: '#FEF2F2',
+                            color: '#DC2626',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            border: '1px solid #FECACA',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                          }}
+                          title="High Priority / Repeat Client"
+                        >
+                          🔥 Priority{(lead.submission_count ?? 1) > 1 ? ` (${lead.submission_count}x)` : ''}
+                        </span>
+                      )}
                     </Link>
                     {lead.city && (
                       <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 1 }}>
                         📍 {lead.city}
+                      </div>
+                    )}
+                    {(lead.investment_purpose || lead.planning_timeline) && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
+                        {lead.investment_purpose && (
+                          <span style={{ fontSize: 10.5, fontWeight: 600, backgroundColor: '#EEF2FF', color: '#4338CA', padding: '1px 6px', borderRadius: 4 }}>
+                            {lead.investment_purpose}
+                          </span>
+                        )}
+                        {lead.planning_timeline && (
+                          <span style={{ fontSize: 10.5, fontWeight: 600, backgroundColor: '#F0FDF4', color: '#15803D', padding: '1px 6px', borderRadius: 4 }}>
+                            ⏱ {lead.planning_timeline}
+                          </span>
+                        )}
                       </div>
                     )}
                   </td>
@@ -329,8 +362,17 @@ export default function LeadsTable({
                         )}
                       </div>
                     ) : (
-                      <span className="badge badge-source" style={{ fontSize: 11, padding: '2px 6px' }}>
-                        {lead.source}
+                      <span
+                        className="badge badge-source"
+                        style={{
+                          fontSize: 11,
+                          padding: '2px 6px',
+                          ...(lead.source === 'EOI_FORM'
+                            ? { backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: 700 }
+                            : {}),
+                        }}
+                      >
+                        {getLeadSourceLabel(lead.source)}
                       </span>
                     )}
                   </td>

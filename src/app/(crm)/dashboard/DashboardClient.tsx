@@ -193,6 +193,14 @@ const SOURCE_LABELS: Record<string, string> = {
   WEBSITE_FORM: 'Website Form',
   PROPERTY_INQUIRY: 'Project Inquiry',
   BROCHURE_DOWNLOAD: 'Brochure Download',
+  EOI_FORM: 'EOI Landing Page',
+  PROPERTY_AI_AGENT: 'Property AI Agent',
+  MORTGAGE_CALCULATOR: 'Mortgage Calculator',
+  mortgage_calculator_page: 'Mortgage Calculator',
+  REFERRAL: 'Referral',
+  SOCIAL_MEDIA: 'Social Media',
+  OTHER: 'Other',
+  AI_AGENT: 'AI Agent',
 }
 
 const CLOSED_STAGE_KEYS = ['won', 'lost']

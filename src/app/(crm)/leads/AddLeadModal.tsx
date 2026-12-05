@@ -3,7 +3,16 @@
 import { useState } from 'react'
 import { X, Building, Calendar, Clock, Tag, Search, MapPin, Edit2 } from 'lucide-react'
 import { SaudiRiyalIcon } from '@/components/SaudiRiyalIcon'
-import { CLIENT_CATEGORIES, BUDGET_TIERS, type LeadStage, type Project, type AdCampaign } from '@/types/database'
+import {
+  CLIENT_CATEGORIES,
+  BUDGET_TIERS,
+  EOI_BUDGET_TIERS,
+  INVESTMENT_PURPOSES,
+  PLANNING_TIMELINES,
+  type LeadStage,
+  type Project,
+  type AdCampaign,
+} from '@/types/database'
 import { PREDEFINED_CITIES } from '@/lib/cities'
 import ProjectSearchModal from '@/components/ProjectSearchModal'
 
@@ -27,6 +36,9 @@ const SOURCES = [
   { value: 'WEBSITE_FORM', label: 'Website Form' },
   { value: 'PROPERTY_INQUIRY', label: 'Project Inquiry' },
   { value: 'BROCHURE_DOWNLOAD', label: 'Brochure Download' },
+  { value: 'EOI_FORM', label: 'EOI Landing Page' },
+  { value: 'PROPERTY_AI_AGENT', label: 'Property AI Agent' },
+  { value: 'MORTGAGE_CALCULATOR', label: 'Mortgage Calculator' },
   { value: 'XLSX_IMPORT', label: 'Excel Import' },
 ]
 
@@ -42,6 +54,11 @@ export default function AddLeadModal({
 }: Props) {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [duplicateLead, setDuplicateLead] = useState<{
+    id: string
+    name?: string | null
+    assigned_agent_name?: string | null
+  } | null>(null)
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false)
 
   const [form, setForm] = useState({
@@ -53,6 +70,8 @@ export default function AddLeadModal({
     customCity: '',
     client_category: '',
     budget_tier: '',
+    investment_purpose: '',
+    planning_timeline: '',
     meeting_date: '',
     meeting_time: '',
     propertyMode: 'NONE' as 'NONE' | 'DB' | 'CUSTOM',
@@ -77,8 +96,7 @@ export default function AddLeadModal({
     return e
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function submitLead(forceCreate = false) {
     const errs = validate()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
@@ -86,6 +104,8 @@ export default function AddLeadModal({
     }
 
     setLoading(true)
+    setDuplicateLead(null)
+    setErrors({})
 
     // Resolve property and interest
     let resolvedPropertyId: string | null = null
@@ -119,6 +139,8 @@ export default function AddLeadModal({
           property_type: form.property_type || null,
           client_category: form.client_category || null,
           budget_tier: form.budget_tier || null,
+          investment_purpose: form.investment_purpose || null,
+          planning_timeline: form.planning_timeline || null,
           meeting_date: form.meeting_date || null,
           meeting_time: form.meeting_time.trim() || null,
           potential_value: form.potential_value ? parseFloat(form.potential_value) : null,
@@ -128,12 +150,16 @@ export default function AddLeadModal({
           property_id: resolvedPropertyId,
           campaign_id: null, // Always none for manual entry
           notes: form.notes.trim() || null,
+          force_create: forceCreate,
         }),
       })
 
 
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 409 && data.duplicate) {
+          setDuplicateLead(data.duplicate)
+        }
         setErrors({ form: data.error || 'Failed to create lead' })
         setLoading(false)
         return
@@ -144,6 +170,11 @@ export default function AddLeadModal({
       setErrors({ form: 'Network error. Please try again.' })
       setLoading(false)
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    await submitLead(false)
   }
 
   return (
@@ -173,15 +204,52 @@ export default function AddLeadModal({
           <div className="modal-body" style={{ overflowY: 'auto', flex: 1, maxHeight: 'calc(85vh - 120px)' }}>
             {errors.form && (
               <div style={{
-                padding: '0.65rem 0.85rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                color: '#fca5a5',
+                padding: '0.75rem 0.9rem',
+                backgroundColor: duplicateLead ? '#FEF2F2' : 'rgba(239, 68, 68, 0.15)',
+                border: duplicateLead ? '1px solid #FECACA' : '1px solid rgba(239, 68, 68, 0.3)',
+                color: duplicateLead ? '#B91C1C' : '#fca5a5',
                 borderRadius: '8px',
                 fontSize: '0.8125rem',
                 marginBottom: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.5rem',
               }}>
-                {errors.form}
+                <div style={{ fontWeight: 600 }}>{errors.form}</div>
+                {duplicateLead && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                    <a
+                      href={`/leads/${duplicateLead.id}`}
+                      style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        color: '#1D4ED8',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      View Existing Lead →
+                    </a>
+                    {userRole === 'ADMIN' && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => submitLead(true)}
+                        style={{
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          padding: '0.25rem 0.6rem',
+                          borderRadius: '6px',
+                          backgroundColor: '#FEE2E2',
+                          border: '1px solid #FCA5A5',
+                          color: '#991B1B',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Create Anyway (Admin Override)
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -394,9 +462,52 @@ export default function AddLeadModal({
                   className="form-select"
                 >
                   <option value="">Select Budget Tier...</option>
-                  {BUDGET_TIERS.map((tier) => (
-                    <option key={tier.value} value={tier.value}>
-                      {tier.label}
+                  <optgroup label="CRM Budget Tiers">
+                    {BUDGET_TIERS.map((tier) => (
+                      <option key={tier.value} value={tier.value}>
+                        {tier.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="EOI Budget Tiers">
+                    {EOI_BUDGET_TIERS.map((tier) => (
+                      <option key={tier} value={tier}>
+                        {tier}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+
+              {/* Purpose of Investment */}
+              <div className="form-group">
+                <label className="form-label">Purpose of Investment</label>
+                <select
+                  value={form.investment_purpose}
+                  onChange={(e) => setForm({ ...form, investment_purpose: e.target.value })}
+                  className="form-select"
+                >
+                  <option value="">Select Purpose...</option>
+                  {INVESTMENT_PURPOSES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Planning Timeline */}
+              <div className="form-group">
+                <label className="form-label">Planning Timeline</label>
+                <select
+                  value={form.planning_timeline}
+                  onChange={(e) => setForm({ ...form, planning_timeline: e.target.value })}
+                  className="form-select"
+                >
+                  <option value="">Select Timeline...</option>
+                  {PLANNING_TIMELINES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
                     </option>
                   ))}
                 </select>
