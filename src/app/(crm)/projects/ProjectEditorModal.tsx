@@ -1701,6 +1701,81 @@ export default function ProjectEditorModal({
                   </div>
                 </div>
 
+                {/* Payment Terms Dropdown */}
+                {(() => {
+                  const PAYMENT_TERM_PRESETS = [
+                    { en: 'Cash Only', ar: 'كاش فقط' },
+                    { en: 'Cash + Installment Available', ar: 'كاش + أقساط متاحة' },
+                    { en: 'Cash + Bank Financing Available', ar: 'كاش + تمويل بنكي متاح' },
+                    { en: 'Installments Available', ar: 'أقساط متاحة' },
+                  ]
+                  const matchedPreset = PAYMENT_TERM_PRESETS.find((p) => p.en === (form.payment_terms_en || '').trim())
+                  const selectValue = matchedPreset ? matchedPreset.en : '__custom__'
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                        <div className="form-group">
+                          <label className="form-label" style={{ fontWeight: 700 }}>
+                            Payment Terms (EN)
+                          </label>
+                          <select
+                            value={selectValue}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              if (val === '__custom__') {
+                                if (matchedPreset) {
+                                  setForm({ ...form, payment_terms_en: '', payment_terms_ar: '' })
+                                }
+                              } else {
+                                const preset = PAYMENT_TERM_PRESETS.find((p) => p.en === val)
+                                if (preset) {
+                                  setForm({ ...form, payment_terms_en: preset.en, payment_terms_ar: preset.ar })
+                                }
+                              }
+                            }}
+                            className="form-input"
+                            style={{ fontWeight: 600 }}
+                          >
+                            {PAYMENT_TERM_PRESETS.map((p) => (
+                              <option key={p.en} value={p.en}>
+                                {p.en}
+                              </option>
+                            ))}
+                            <option value="__custom__">Custom...</option>
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label" style={{ textAlign: 'right', fontWeight: 700 }}>
+                            شروط الدفع (AR)
+                          </label>
+                          <input
+                            type="text"
+                            dir="rtl"
+                            value={form.payment_terms_ar || ''}
+                            onChange={(e) => setForm({ ...form, payment_terms_ar: e.target.value })}
+                            placeholder="مثال: كاش + أقساط متاحة"
+                            className="form-input"
+                          />
+                        </div>
+                      </div>
+
+                      {selectValue === '__custom__' && (
+                        <div className="form-group">
+                          <label className="form-label">Custom Payment Terms (EN)</label>
+                          <input
+                            type="text"
+                            value={form.payment_terms_en || ''}
+                            onChange={(e) => setForm({ ...form, payment_terms_en: e.target.value })}
+                            placeholder="e.g. Cash + Bank Financing Available"
+                            className="form-input"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                   <div className="form-group">
                     <label className="form-label">Property Sizes (EN)</label>
