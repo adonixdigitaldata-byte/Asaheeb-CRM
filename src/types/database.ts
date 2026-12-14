@@ -164,7 +164,7 @@ export interface FloorPlanLayout {
   url: string
   model_en?: string
   model_ar?: string
-  category?: 'studio' | '1_bed' | '2_bed' | '3_bed' | '4_bed' | 'duplex' | 'penthouse' | 'villa' | string
+  category?: 'studio' | '1_bed' | '2_bed' | '3_bed' | '4_bed' | 'duplex' | 'penthouse' | 'villa' | 'floor_plan' | 'plot_plan' | string
   category_en?: string
   category_ar?: string
   area_sqm?: number | null

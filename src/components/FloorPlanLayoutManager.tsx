@@ -32,6 +32,8 @@ export const LAYOUT_CATEGORIES = [
   { id: 'duplex', labelEn: 'Duplex', labelAr: 'دوبلكس' },
   { id: 'penthouse', labelEn: 'Penthouse', labelAr: 'بنتهاوس' },
   { id: 'villa', labelEn: 'Villa / Townhouse', labelAr: 'فيلا / تاون هاوس' },
+  { id: 'floor_plan', labelEn: 'Floor Plan', labelAr: 'مخطط الطابق' },
+  { id: 'plot_plan', labelEn: 'Plot Plan', labelAr: 'مخطط الأرض' },
 ] as const
 
 const FEATURE_PRESETS = [
@@ -75,6 +77,7 @@ export default function FloorPlanLayoutManager({
   const [newFeatureAr, setNewFeatureAr] = useState('')
   const [previewZoomUrl, setPreviewZoomUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('all')
 
   // Ensure Cloudinary script is loaded
   useEffect(() => {
@@ -281,7 +284,10 @@ export default function FloorPlanLayoutManager({
         else if (item.bedrooms === 4) resolvedCat = '4_bed'
       }
       if (!resolvedCat) {
-        if (/2\s*bed/i.test(legacyCapEn)) resolvedCat = '2_bed'
+        const titleOrCap = `${item.model_en || ''} ${legacyCapEn}`
+        if (/\b(plot\s*plan|site\s*plan)\b/i.test(titleOrCap)) resolvedCat = 'plot_plan'
+        else if (/\bfloor\s*plan\b/i.test(titleOrCap)) resolvedCat = 'floor_plan'
+        else if (/2\s*bed/i.test(legacyCapEn)) resolvedCat = '2_bed'
         else if (/1\s*bed/i.test(legacyCapEn)) resolvedCat = '1_bed'
         else if (/3\s*bed/i.test(legacyCapEn)) resolvedCat = '3_bed'
         else if (/studio/i.test(legacyCapEn)) resolvedCat = 'studio'
@@ -574,7 +580,84 @@ export default function FloorPlanLayoutManager({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {layouts.map((item, index) => {
+          {/* Category Filter Pills */}
+          {(() => {
+            const categoryCounts = new Map<string, number>()
+            for (const item of layouts) {
+              const catId = item.category || 'layout'
+              categoryCounts.set(catId, (categoryCounts.get(catId) || 0) + 1)
+            }
+            const availableCats = LAYOUT_CATEGORIES.filter((c) => categoryCounts.has(c.id))
+            const effectiveFilter =
+              activeCategoryFilter === 'all' || categoryCounts.has(activeCategoryFilter)
+                ? activeCategoryFilter
+                : 'all'
+
+            const filteredLayouts = layouts
+              .map((item, index) => ({ item, index }))
+              .filter(
+                ({ item, index }) =>
+                  effectiveFilter === 'all' ||
+                  editingIndex === index ||
+                  (item.category || 'layout') === effectiveFilter
+              )
+
+            return (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    padding: '8px 10px',
+                    background: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategoryFilter('all')}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      border: effectiveFilter === 'all' ? '1px solid #2563EB' : '1px solid #CBD5E1',
+                      backgroundColor: effectiveFilter === 'all' ? '#2563EB' : '#FFFFFF',
+                      color: effectiveFilter === 'all' ? '#FFFFFF' : '#475569',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    All Layouts ({layouts.length})
+                  </button>
+                  {availableCats.map((cat) => {
+                    const count = categoryCounts.get(cat.id) || 0
+                    const isActive = effectiveFilter === cat.id
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setActiveCategoryFilter(cat.id)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          border: isActive ? '1px solid #2563EB' : '1px solid #CBD5E1',
+                          backgroundColor: isActive ? '#2563EB' : '#FFFFFF',
+                          color: isActive ? '#FFFFFF' : '#475569',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {cat.labelEn} ({count})
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {filteredLayouts.map(({ item, index }) => {
             const isEditing = editingIndex === index
             const categoryObj = LAYOUT_CATEGORIES.find((c) => c.id === item.category)
             const catBadge = categoryObj?.labelEn || item.category_en || item.category || 'Layout'
@@ -1248,6 +1331,9 @@ export default function FloorPlanLayoutManager({
               </div>
             )
           })}
+              </>
+            )
+          })()}
         </div>
       )}
 
