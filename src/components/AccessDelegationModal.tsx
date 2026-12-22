@@ -10,10 +10,11 @@ interface PermissionMember {
   role: string
   can_view_sales_admin?: boolean
   can_manage_expenses?: boolean
+  can_edit_sales_book?: boolean
 }
 
 interface Props {
-  permissionKey: 'can_view_sales_admin' | 'can_manage_expenses'
+  permissionKey: 'can_view_sales_admin' | 'can_manage_expenses' | 'can_edit_sales_book'
   title: string
   description: string
   onClose: () => void
@@ -54,14 +55,15 @@ export default function AccessDelegationModal({
     const q = search.trim().toLowerCase()
     return members.filter((m) => {
       if (m.role === 'ADMIN') return false // Admins already have full access
+      if (permissionKey === 'can_edit_sales_book' && m.role === 'SALES_MANAGER') return false // Managers already have full edit access
       if (!q) return true
-      return (
-        (m.name || '').toLowerCase().includes(q) ||
-        (m.email || '').toLowerCase().includes(q) ||
-        (m.role || '').toLowerCase().includes(q)
-      )
+    return (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.email || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q)
+    )
     })
-  }, [members, search])
+  }, [members, search, permissionKey])
 
   const grantedCount = filtered.filter((m) => Boolean(m[permissionKey])).length
 

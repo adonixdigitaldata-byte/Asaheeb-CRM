@@ -28,7 +28,7 @@ export async function GET() {
 
     const { data: members, error } = await serviceClient
       .from('profiles')
-      .select('id, name, email, role, is_active, can_view_sales_admin, can_manage_expenses')
+      .select('id, name, email, role, is_active, can_view_sales_admin, can_manage_expenses, can_edit_sales_book')
       .neq('is_active', false)
       .neq('role', 'CHANNEL_PARTNER')
       .order('name', { ascending: true })
@@ -69,7 +69,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { userId, permission, enabled } = body
 
-    if (!userId || (permission !== 'can_view_sales_admin' && permission !== 'can_manage_expenses')) {
+    if (
+      !userId ||
+      (permission !== 'can_view_sales_admin' &&
+        permission !== 'can_manage_expenses' &&
+        permission !== 'can_edit_sales_book')
+    ) {
       return NextResponse.json({ error: 'Valid userId and permission key are required' }, { status: 400 })
     }
 
@@ -93,7 +98,7 @@ export async function POST(request: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq('id', userId)
-      .select('id, name, email, role, is_active, can_view_sales_admin, can_manage_expenses')
+      .select('id, name, email, role, is_active, can_view_sales_admin, can_manage_expenses, can_edit_sales_book')
       .single()
 
     if (error) {
