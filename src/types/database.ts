@@ -47,6 +47,7 @@ export interface Profile {
   can_view_sales_admin?: boolean
   can_manage_expenses?: boolean
   can_edit_sales_book?: boolean
+  can_view_sales_tv?: boolean
   face_descriptor?: number[] | null
   face_enrolled_at?: string | null
   face_enrollment_snapshot_url?: string | null

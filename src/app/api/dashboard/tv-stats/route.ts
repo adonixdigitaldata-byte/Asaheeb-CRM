@@ -37,6 +37,16 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const { data: caller } = await supabase
+      .from('profiles')
+      .select('role, can_view_sales_tv')
+      .eq('id', user.id)
+      .single()
+
+    if (caller?.role !== 'ADMIN' && !caller?.can_view_sales_tv) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     // Serve from cache if fresh
     const now = Date.now()
     if (cachedStats && now < cachedStats.expiresAt) {

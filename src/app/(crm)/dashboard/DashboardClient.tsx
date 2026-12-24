@@ -15,6 +15,7 @@ import {
   CircleDot,
   PhoneCall,
   ShieldAlert,
+  ShieldCheck,
   Activity,
   Flame,
   UserX,
@@ -37,6 +38,7 @@ import { SaudiRiyalIcon } from '@/components/SaudiRiyalIcon'
 import type { LeadStage, Profile } from '@/types/database'
 import { formatTimeAgo } from '@/lib/utils'
 import SalesFloorTVModal from '@/components/dashboard/SalesFloorTVModal'
+import AccessDelegationModal from '@/components/AccessDelegationModal'
 
 export interface AgentHealthStat {
   id: string
@@ -226,7 +228,9 @@ export default function DashboardClient({
   const router = useRouter()
   const isAdmin = profile.role === 'ADMIN'
   const isManagerOrAdmin = profile.role === 'ADMIN' || profile.role === 'SALES_MANAGER'
+  const canViewSalesTV = isAdmin || Boolean(profile?.can_view_sales_tv)
   const [showTVModal, setShowTVModal] = useState(false)
+  const [showTVAccessModal, setShowTVAccessModal] = useState(false)
   const showTVModalRef = useRef(showTVModal)
   useEffect(() => {
     showTVModalRef.current = showTVModal
@@ -344,7 +348,52 @@ export default function DashboardClient({
             Good {getGreeting()}, {profile.name?.split(' ')[0] || 'Staff'} &middot; Overview of real estate sales &amp; pipeline
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+          {canViewSalesTV && (
+            <button
+              type="button"
+              onClick={() => setShowTVModal(true)}
+              style={{
+                background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
+                color: '#F8FAFC',
+                border: '1px solid #334155',
+                borderRadius: 8,
+                padding: '6px 12px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+              title="Open Sales Floor TV"
+            >
+              <Tv size={14} style={{ color: '#38BDF8' }} />
+              <span>Sales TV</span>
+              <span
+                style={{
+                  background: '#38BDF8',
+                  color: '#0F172A',
+                  fontSize: 9,
+                  fontWeight: 800,
+                  padding: '1px 5px',
+                  borderRadius: 9999,
+                }}
+              >
+                LIVE
+              </span>
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowTVAccessModal(true)}
+              className="btn btn-outline btn-sm"
+              title="Grant or revoke Sales TV access for team members"
+            >
+              <ShieldCheck size={14} /> TV Access
+            </button>
+          )}
           <Link href="/leads" className="btn btn-outline btn-sm"><Users size={14} /> View All Leads</Link>
           <Link href="/leads?action=new" className="btn btn-primary btn-sm"><Plus size={14} /> Add Lead</Link>
         </div>
@@ -2212,6 +2261,15 @@ export default function DashboardClient({
           onClose={() => setShowTVModal(false)}
           agentStats={agentHealthStats}
           totalLeadsCount={totalLeads}
+        />
+      )}
+
+      {showTVAccessModal && (
+        <AccessDelegationModal
+          permissionKey="can_view_sales_tv"
+          title="Manage Sales TV Access"
+          description="Admins always have access. Grant Sales TV broadcast access to selected team members."
+          onClose={() => setShowTVAccessModal(false)}
         />
       )}
     </div>

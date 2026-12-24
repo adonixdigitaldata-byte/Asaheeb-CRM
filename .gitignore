@@ -60,6 +60,7 @@ fix_commissions_rls.sql
 add_sales_book.sql
 upgrade_sales_book_ksa_content.sql
 upgrade_sales_book_full_playbook.sql
+add_sales_tv_permission.sql
 
 
 

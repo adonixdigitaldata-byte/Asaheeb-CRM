@@ -11,10 +11,11 @@ interface PermissionMember {
   can_view_sales_admin?: boolean
   can_manage_expenses?: boolean
   can_edit_sales_book?: boolean
+  can_view_sales_tv?: boolean
 }
 
 interface Props {
-  permissionKey: 'can_view_sales_admin' | 'can_manage_expenses' | 'can_edit_sales_book'
+  permissionKey: 'can_view_sales_admin' | 'can_manage_expenses' | 'can_edit_sales_book' | 'can_view_sales_tv'
   title: string
   description: string
   onClose: () => void
