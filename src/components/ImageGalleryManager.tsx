@@ -22,6 +22,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import type { ProjectImage } from '@/types/database'
+import { isCloudinaryUrl, deleteCloudinaryAsset } from '@/lib/cloudinary'
 
 interface Props {
   images: ProjectImage[]
@@ -69,6 +70,8 @@ export default function ImageGalleryManager({
   description,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const replaceFileInputRef = useRef<HTMLInputElement>(null)
+  const replacingIndexRef = useRef<number | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<string>('')
   const [manualUrl, setManualUrl] = useState('')
@@ -318,6 +321,123 @@ export default function ImageGalleryManager({
     }
   }
 
+  // Replace an existing photo's URL while preserving its captions
+  async function handleReplacePhoto(index: number, newUrl: string) {
+    const cleanUrl = newUrl.trim()
+    if (!cleanUrl) return
+    const current = [...imagesRef.current]
+    const oldUrl = current[index]?.url
+    if (!current[index]) return
+
+    current[index] = { ...current[index], url: cleanUrl }
+    imagesRef.current = current
+    onChange(current)
+
+    if (oldUrl && oldUrl !== cleanUrl && isCloudinaryUrl(oldUrl)) {
+      try {
+        await deleteCloudinaryAsset(oldUrl)
+      } catch (err) {
+        console.error('Failed to delete replaced Cloudinary asset:', err)
+      }
+    }
+  }
+
+  // Open Cloudinary Upload Widget for replacing a single photo
+  function openCloudinaryReplaceWidget(index: number) {
+    if (typeof window === 'undefined') return
+    replacingIndexRef.current = index
+
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'diwqmlpr'
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'asaheeb_preset'
+
+    if (!(window as any).cloudinary) {
+      const script = document.createElement('script')
+      script.src = 'https://upload-widget.cloudinary.com/global/all.js'
+      script.async = true
+      script.onload = () => openCloudinaryReplaceWidget(index)
+      document.body.appendChild(script)
+      return
+    }
+
+    try {
+      const widget = (window as any).cloudinary.createUploadWidget(
+        {
+          cloudName,
+          uploadPreset,
+          folder,
+          sources: ['local', 'url', 'camera', 'google_drive', 'dropbox', 'unsplash'],
+          multiple: false,
+          clientAllowedFormats: ['png', 'jpeg', 'jpg', 'webp', 'svg'],
+          resourceType: 'image',
+          theme: 'minimal',
+          styles: {
+            palette: {
+              window: '#FFFFFF',
+              windowBorder: '#CBD5E1',
+              tabIcon: '#2563EB',
+              menuIcons: '#475569',
+              textDark: '#0F172A',
+              textLight: '#FFFFFF',
+              link: '#2563EB',
+              action: '#2563EB',
+              inactiveTabIcon: '#94A3B8',
+              error: '#EF4444',
+              inProgress: '#2563EB',
+              complete: '#16A34A',
+              sourceBg: '#F8FAFC',
+            },
+          },
+        },
+        (error: any, result: any) => {
+          if (!error && result && result.event === 'success') {
+            const url = result.info?.secure_url || result.info?.url
+            if (url) {
+              handleReplacePhoto(index, url)
+            }
+          }
+        }
+      )
+      widget.open()
+    } catch (err) {
+      console.error('Cloudinary replace widget error:', err)
+      replaceFileInputRef.current?.click()
+    }
+  }
+
+  // Fallback local file upload for replacing a single photo
+  async function handleReplaceFileUpload(files: FileList | null) {
+    const index = replacingIndexRef.current
+    if (!files || files.length === 0 || index === null) return
+
+    const file = files[0]
+    setUploading(true)
+    setUploadProgress(`Replacing photo #${index + 1}: ${file.name}...`)
+
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('folder', folder)
+
+    try {
+      const res = await fetch('/api/upload/cloudinary', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = await res.json()
+      if (res.ok && data.url) {
+        await handleReplacePhoto(index, data.url)
+      } else {
+        alert(`Failed to replace photo:\n${data.error || 'Unknown error'}`)
+      }
+    } catch (err) {
+      console.error('Error replacing photo:', err)
+    } finally {
+      setUploading(false)
+      setUploadProgress('')
+      replacingIndexRef.current = null
+      if (replaceFileInputRef.current) replaceFileInputRef.current.value = ''
+    }
+  }
+
   // Save caption edits
   function handleSaveCaption(index: number) {
     const updated = [...images]
@@ -495,6 +615,13 @@ export default function ImageGalleryManager({
             accept="image/*"
             style={{ display: 'none' }}
             onChange={(e) => handleFileUpload(e.target.files)}
+          />
+          <input
+            type="file"
+            ref={replaceFileInputRef}
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => handleReplaceFileUpload(e.target.files)}
           />
 
           {/* Native Cloudinary Upload Widget Button */}
@@ -826,7 +953,7 @@ export default function ImageGalleryManager({
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                       {!isCover && (
                         <button
                           type="button"
@@ -837,6 +964,23 @@ export default function ImageGalleryManager({
                           Set as Cover
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => openCloudinaryReplaceWidget(idx)}
+                        className="btn btn-ghost btn-sm"
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 6px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          fontWeight: 600,
+                        }}
+                        title="Replace this photo (keeps existing captions)"
+                      >
+                        <UploadCloud size={12} /> Replace
+                      </button>
 
                       <button
                         type="button"
